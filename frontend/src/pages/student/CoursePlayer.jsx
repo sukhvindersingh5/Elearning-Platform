@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import api from "../../services/api";
+import StudentQuizView from "./StudentQuizView";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
 const resolveUrl = (url) => {
@@ -91,6 +92,7 @@ export default function CoursePlayer() {
   const [completedIds, setCompletedIds] = useState([]);
   const [progress, setProgress] = useState({ totalLessons: 0, completedCount: 0, progressPercent: 0 });
   const [activeLessonId, setActiveLessonId] = useState(null);
+  const [activeQuizModule, setActiveQuizModule] = useState(null); // { moduleId, moduleTitle }
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState("");
@@ -215,12 +217,15 @@ export default function CoursePlayer() {
                   ) : (
                     mod.lessons.map((lesson) => {
                       const done = completedIds.includes(lesson._id.toString());
-                      const active = lesson._id === activeLessonId;
+                      const active = !activeQuizModule && lesson._id === activeLessonId;
                       return (
                         <button
                           key={lesson._id}
                           style={s.lessonBtn(active)}
-                          onClick={() => setActiveLessonId(lesson._id)}
+                          onClick={() => {
+                            setActiveQuizModule(null);
+                            setActiveLessonId(lesson._id);
+                          }}
                         >
                           <span style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                             <span>{typeIcon[lesson.type] || "📌"}</span>
@@ -233,6 +238,19 @@ export default function CoursePlayer() {
                       );
                     })
                   )}
+                  {/* Module Quiz Button in Sidebar */}
+                  <button
+                    style={s.lessonBtn(activeQuizModule?.moduleId === mod._id)}
+                    onClick={() => {
+                      setActiveQuizModule({ moduleId: mod._id, moduleTitle: mod.title });
+                    }}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: "0.45rem", color: "#f59e0b" }}>
+                      <span>📝</span>
+                      <span>Module Quiz</span>
+                    </span>
+                    <span style={{ fontSize: "0.8rem", color: "#f59e0b" }}>Test</span>
+                  </button>
                 </div>
               ))
             )}
@@ -240,7 +258,12 @@ export default function CoursePlayer() {
 
           {/* Main Content */}
           <div style={s.main}>
-            {!activeLesson ? (
+            {activeQuizModule ? (
+              <StudentQuizView
+                moduleId={activeQuizModule.moduleId}
+                moduleTitle={activeQuizModule.moduleTitle}
+              />
+            ) : !activeLesson ? (
               <p style={{ color: "#94a3b8" }}>Select a lesson from the sidebar to begin learning.</p>
             ) : (
               <>

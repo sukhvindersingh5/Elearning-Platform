@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const testRoutes = require("./routes/testRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const enrollmentRoutes = require("./routes/enrollmentRoutes");
+const quizRoutes = require("./routes/quizRoutes");
 
 const app = express();
 
@@ -40,7 +41,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check
 app.get("/", (req, res) => {
-  res.json({ message: "E-Learning Platform API is running (Phase 3: Student Learning)" });
+  res.json({ message: "E-Learning Platform API is running (Phase 4: Quizzes)" });
 });
 
 // Routes
@@ -48,6 +49,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/test", testRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api/quizzes", quizRoutes);
 
 // 404 handler
 app.use((req, res) => {

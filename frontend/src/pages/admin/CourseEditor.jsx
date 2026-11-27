@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import api from "../../services/api";
+import ModuleQuizEditor from "./ModuleQuizEditor";
 
 // ─── Shared style tokens ──────────────────────────────────────────────────────
 const s = {
@@ -291,6 +292,9 @@ function ModuleCard({ module, courseId, onModuleUpdated, onModuleDeleted }) {
           onDone={handleLessonSaved}
         />
       )}
+
+      {/* Module Quiz */}
+      <ModuleQuizEditor courseId={courseId} moduleId={module._id} />
     </div>
   );
 }
