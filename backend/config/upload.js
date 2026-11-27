@@ -17,11 +17,11 @@ if (hasCloudinary) {
     params: async (req, file) => {
       const isVideo = file.mimetype.startsWith('video/');
       const isPdf   = file.mimetype === 'application/pdf';
+      const ext     = isPdf ? '.pdf' : '';
       return {
         folder: 'elearning',
         resource_type: isVideo ? 'video' : isPdf ? 'raw' : 'image',
-        // Don't pass allowed_formats — let Cloudinary decide from resource_type
-        format: undefined,
+        public_id: `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9]/g, '_')}${ext}`,
       };
     },
   });

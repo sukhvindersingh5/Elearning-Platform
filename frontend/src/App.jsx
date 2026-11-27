@@ -7,6 +7,8 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import ManageCourses from "./pages/admin/ManageCourses";
 import CourseEditor from "./pages/admin/CourseEditor";
 import StudentDashboard from "./pages/student/StudentDashboard";
+import BrowseCourses from "./pages/student/BrowseCourses";
+import CoursePlayer from "./pages/student/CoursePlayer";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 
@@ -27,6 +29,8 @@ export default function App() {
       <Route path="/admin/courses" element={<ProtectedRoute allowedRoles={["admin"]}><ManageCourses /></ProtectedRoute>} />
       <Route path="/admin/courses/:courseId" element={<ProtectedRoute allowedRoles={["admin"]}><CourseEditor /></ProtectedRoute>} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={["student"]}><StudentDashboard /></ProtectedRoute>} />
+      <Route path="/student/courses" element={<ProtectedRoute allowedRoles={["student"]}><BrowseCourses /></ProtectedRoute>} />
+      <Route path="/student/learn/:courseId" element={<ProtectedRoute allowedRoles={["student"]}><CoursePlayer /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

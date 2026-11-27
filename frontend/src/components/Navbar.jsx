@@ -23,6 +23,16 @@ export default function Navbar() {
               Hey, <span>{user.name}</span>
             </span>
             <span className={`badge badge-${user.role}`}>{user.role}</span>
+            {user.role === "student" && (
+              <Link
+                to="/student/courses"
+                className="btn btn-outline"
+                id="navbar-browse-link"
+                style={{ padding: "7px 16px", fontSize: "0.85rem" }}
+              >
+                Browse Courses
+              </Link>
+            )}
             <Link
               to={user.role === "admin" ? "/admin" : "/student"}
               className="btn btn-outline"

@@ -32,6 +32,35 @@ function withUpload(multerMiddleware) {
   };
 }
 
+const https = require('https');
+const http = require('http');
+
+// Helper to stream PDF inline with correct Content-Type: application/pdf
+router.get('/proxy/pdf', (req, res) => {
+  const fileUrl = req.query.url;
+  if (!fileUrl) {
+    return res.status(400).send('URL query parameter is required');
+  }
+
+  try {
+    const client = fileUrl.startsWith('https') ? https : http;
+    client.get(fileUrl, (proxyRes) => {
+      if (proxyRes.statusCode >= 400) {
+        return res.status(proxyRes.statusCode).send('Failed to fetch remote PDF');
+      }
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'inline; filename="document.pdf"');
+      proxyRes.pipe(res);
+    }).on('error', (err) => {
+      console.error('PDF proxy error:', err);
+      res.status(500).send('Error streaming PDF');
+    });
+  } catch (err) {
+    console.error('PDF proxy exception:', err);
+    res.status(500).send('Invalid PDF URL');
+  }
+});
+
 // ─── Course routes ─────────────────────────────────────────────────────────────
 router.get('/', getAllCourses);
 router.post('/', protect, authorizeRoles('admin'), createCourse);
