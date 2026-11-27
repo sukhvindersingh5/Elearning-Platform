@@ -1,10 +1,12 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const connectDB = require("./config/db");
 
 const authRoutes = require("./routes/authRoutes");
 const testRoutes = require("./routes/testRoutes");
+const courseRoutes = require("./routes/courseRoutes");
 
 const app = express();
 
@@ -32,14 +34,18 @@ app.use(
 );
 app.use(express.json());
 
+// Serve locally uploaded files (fallback when Cloudinary is not configured)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 // Health check
 app.get("/", (req, res) => {
-  res.json({ message: "E-Learning Platform API is running (Phase 1: Auth)" });
+  res.json({ message: "E-Learning Platform API is running (Phase 2: Courses)" });
 });
 
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/test", testRoutes);
+app.use("/api/courses", courseRoutes);
 
 // 404 handler
 app.use((req, res) => {

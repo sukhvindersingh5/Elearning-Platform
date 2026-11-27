@@ -1,76 +1,89 @@
-import { useEffect, useState } from "react";
-import Navbar from "../../components/Navbar";
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import Navbar from "../../components/Navbar";
 import api from "../../services/api";
 
-const upcomingFeatures = [
-  { icon: "📚", title: "Course Creation", desc: "Build and publish courses with modules, lessons, videos and PDFs. (Phase 2)" },
-  { icon: "👥", title: "Student Management", desc: "View enrolled students and monitor their progress per course. (Phase 3)" },
-  { icon: "📊", title: "Quiz Management", desc: "Create MCQ quizzes and review auto-scored results. (Phase 4)" },
-  { icon: "🤖", title: "AI Tutor Config", desc: "Configure the RAG-based AI tutor per course with custom context. (Phase 5)" },
-];
+const styles = {
+  container: { padding: "2rem", maxWidth: "900px", margin: "0 auto" },
+  welcome: { fontSize: "1.6rem", fontWeight: "700", marginBottom: "0.3rem" },
+  subtitle: { color: "#6b7280", marginBottom: "2rem", fontSize: "0.95rem" },
+  statsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1.2rem", marginBottom: "2.5rem" },
+  statCard: (color) => ({
+    background: "#fff", border: `2px solid ${color}`, borderRadius: "12px", padding: "1.4rem 1.6rem",
+    display: "flex", flexDirection: "column", gap: "0.3rem", boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
+  }),
+  statNum: (color) => ({ fontSize: "2.4rem", fontWeight: "800", color }),
+  statLabel: { fontSize: "0.88rem", color: "#6b7280", fontWeight: "600" },
+  sectionTitle: { fontSize: "1.1rem", fontWeight: "700", marginBottom: "1rem" },
+  quickGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem" },
+  quickCard: { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "1.2rem 1.4rem", textDecoration: "none", color: "inherit", display: "block" },
+  quickCardTitle: { fontWeight: "700", fontSize: "1rem", marginBottom: "0.3rem" },
+  quickCardDesc: { fontSize: "0.85rem", color: "#6b7280" },
+  error: { color: "#dc2626", marginBottom: "1rem", padding: "0.5rem 1rem", background: "#fef2f2", borderRadius: "6px" },
+};
 
 export default function AdminDashboard() {
   const { user } = useAuth();
-  const [serverMsg, setServerMsg] = useState("");
+  const [courses, setCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api
-      .get("/test/admin-only")
-      .then((res) => setServerMsg(res.data.message))
-      .catch((err) => setServerMsg(err.response?.data?.message || "Error verifying access"));
+    const fetchCourses = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await api.get("/courses");
+        setCourses(res.data);
+      } catch (e) {
+        setError(e.response?.data?.message || "Failed to load stats.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCourses();
   }, []);
+
+  const totalCourses = courses.length;
+  const publishedCourses = courses.filter((c) => c.isPublished).length;
+  const draftCourses = totalCourses - publishedCourses;
 
   return (
     <>
       <Navbar />
-      <div className="dashboard-page">
-        <div className="dashboard-header">
-          <h1>
-            Welcome back, <span>{user?.name}</span> 👋
-          </h1>
-          <p>
-            Admin portal · Auth verified:{" "}
-            <span style={{ color: "var(--success)", fontWeight: 500 }}>
-              {serverMsg || "Checking…"}
-            </span>
-          </p>
-        </div>
+      <div style={styles.container}>
+        <h1 style={styles.welcome}>👋 Welcome, {user?.name || "Admin"}!</h1>
+      <p style={styles.subtitle}>Here's an overview of your e-learning platform.</p>
 
-        {/* Status Cards */}
-        <div className="cards-grid">
-          <div className="info-card">
-            <div className="info-card-icon">🔐</div>
-            <h3>Auth Status</h3>
-            <p>JWT verified and role-protection confirmed. Your admin session is active.</p>
-          </div>
-          <div className="info-card">
-            <div className="info-card-icon">📦</div>
-            <h3>Phase 1 Complete</h3>
-            <p>Authentication system is fully operational. Phase 2 (Courses) coming next.</p>
-          </div>
-          <div className="info-card">
-            <div className="info-card-icon">🗄️</div>
-            <h3>Database</h3>
-            <p>Connected to local MongoDB. Your account is stored securely with bcrypt hashing.</p>
-          </div>
-        </div>
+      {error && <div style={styles.error}>{error}</div>}
 
-        {/* Upcoming Features */}
-        <div style={{ marginTop: "48px" }}>
-          <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: "1.3rem", fontWeight: 600, marginBottom: "20px" }}>
-            Coming in future phases
-          </h2>
-          <div className="cards-grid">
-            {upcomingFeatures.map((f) => (
-              <div className="info-card" key={f.title}>
-                <div className="info-card-icon">{f.icon}</div>
-                <h3>{f.title}</h3>
-                <p>{f.desc}</p>
-              </div>
-            ))}
-          </div>
+      <div style={styles.statsGrid}>
+        <div style={styles.statCard("#2563eb")}>
+          <span style={styles.statNum("#2563eb")}>{loading ? "—" : totalCourses}</span>
+          <span style={styles.statLabel}>📚 Total Courses</span>
         </div>
+        <div style={styles.statCard("#16a34a")}>
+          <span style={styles.statNum("#16a34a")}>{loading ? "—" : publishedCourses}</span>
+          <span style={styles.statLabel}>✅ Published</span>
+        </div>
+        <div style={styles.statCard("#d97706")}>
+          <span style={styles.statNum("#d97706")}>{loading ? "—" : draftCourses}</span>
+          <span style={styles.statLabel}>📝 Drafts</span>
+        </div>
+      </div>
+
+      <div style={styles.sectionTitle}>⚡ Quick Actions</div>
+      <div style={styles.quickGrid}>
+        <Link to="/admin/courses" style={styles.quickCard}>
+          <div style={styles.quickCardTitle}>📂 Manage Courses →</div>
+          <div style={styles.quickCardDesc}>View, edit, publish or delete all courses.</div>
+        </Link>
+        <Link to="/admin/courses?create=1" style={styles.quickCard}>
+          <div style={styles.quickCardTitle}>➕ Create New Course →</div>
+          <div style={styles.quickCardDesc}>Start building a new course for students.</div>
+        </Link>
+      </div>
       </div>
     </>
   );
