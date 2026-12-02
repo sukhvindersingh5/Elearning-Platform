@@ -309,15 +309,22 @@ export default function CourseEditor() {
   const [newModuleTitle, setNewModuleTitle] = useState("");
   const [addingModule, setAddingModule]     = useState(false);
   const [moduleError, setModuleError]       = useState("");
+  const [aiStatus, setAiStatus]             = useState(null);
+  const [indexingAi, setIndexingAi]         = useState(false);
+  const [aiMsg, setAiMsg]                   = useState("");
 
   useEffect(() => {
     const fetchCourse = async () => {
       setLoading(true);
       setError("");
       try {
-        const res = await api.get(`/courses/${courseId}`);
+        const [res, statusRes] = await Promise.all([
+          api.get(`/courses/${courseId}`),
+          api.get(`/ai-tutor/status/${courseId}`).catch(() => ({ data: null })),
+        ]);
         setCourse(res.data);
         setModules(res.data.modules || []);
+        setAiStatus(statusRes.data);
       } catch (e) {
         setError(e.response?.data?.message || "Failed to load course.");
       } finally {
@@ -326,6 +333,21 @@ export default function CourseEditor() {
     };
     fetchCourse();
   }, [courseId]);
+
+  const handleIndexAiTutor = async () => {
+    setIndexingAi(true);
+    setAiMsg("");
+    try {
+      const res = await api.post(`/ai-tutor/index/${courseId}`);
+      setAiMsg(`✅ ${res.data.message} (${res.data.mode})`);
+      const statusRes = await api.get(`/ai-tutor/status/${courseId}`);
+      setAiStatus(statusRes.data);
+    } catch (e) {
+      setAiMsg(`⚠ ${e.response?.data?.message || "Failed to index course"}`);
+    } finally {
+      setIndexingAi(false);
+    }
+  };
 
   const handleAddModule = async (e) => {
     e.preventDefault();
@@ -371,6 +393,44 @@ export default function CourseEditor() {
             <h1 style={s.pageTitle}>✏️ {course?.title}</h1>
           </div>
           <span style={s.moduleCount}>{modules.length} module{modules.length !== 1 ? "s" : ""}</span>
+        </div>
+
+        {/* AI Tutor Knowledge Base Indexing Bar */}
+        <div style={{
+          background: "#eef2ff",
+          border: "1px solid #c7d2fe",
+          borderRadius: "10px",
+          padding: "0.9rem 1.1rem",
+          marginBottom: "1.4rem",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.8rem",
+        }}>
+          <div>
+            <div style={{ fontWeight: "700", color: "#1e1b4b", fontSize: "0.95rem" }}>
+              🤖 AI Tutor Knowledge Index
+            </div>
+            <div style={{ fontSize: "0.82rem", color: "#4338ca", marginTop: "0.15rem" }}>
+              {aiStatus?.indexed
+                ? `${aiStatus.chunkCount} chunks indexed · ${aiStatus.hasGeminiKey ? "Gemini AI & Vector Search active" : "Ready for AI Tutor queries"}`
+                : "Not indexed yet — click Sync to extract PDF & text lessons for the AI Tutor."}
+            </div>
+            {aiMsg && (
+              <div style={{ fontSize: "0.82rem", color: "#111827", marginTop: "0.3rem", fontWeight: "600" }}>
+                {aiMsg}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            style={{ ...s.btnPrimary, background: "#4f46e5" }}
+            onClick={handleIndexAiTutor}
+            disabled={indexingAi}
+          >
+            {indexingAi ? "⏳ Indexing PDFs & Notes…" : "🔄 Sync AI Tutor Index"}
+          </button>
         </div>
 
         {/* Module list */}

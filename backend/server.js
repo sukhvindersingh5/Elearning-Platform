@@ -9,6 +9,7 @@ const testRoutes = require("./routes/testRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const enrollmentRoutes = require("./routes/enrollmentRoutes");
 const quizRoutes = require("./routes/quizRoutes");
+const aiTutorRoutes = require("./routes/aiTutorRoutes");
 
 const app = express();
 
@@ -41,7 +42,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check
 app.get("/", (req, res) => {
-  res.json({ message: "E-Learning Platform API is running (Phase 4: Quizzes)" });
+  res.json({ message: "E-Learning Platform API is running (Phase 5: RAG AI Tutor)" });
 });
 
 // Routes
@@ -50,6 +51,7 @@ app.use("/api/test", testRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/quizzes", quizRoutes);
+app.use("/api/ai-tutor", aiTutorRoutes);
 
 // 404 handler
 app.use((req, res) => {

@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import api from "../../services/api";
 import StudentQuizView from "./StudentQuizView";
+import AiTutorPanel from "../../components/AiTutorPanel";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
 const resolveUrl = (url) => {
@@ -48,9 +49,16 @@ const s = {
   progressTrack: { width: "100%", height: "10px", background: "rgba(255,255,255,0.12)", borderRadius: "999px", overflow: "hidden" },
   progressFill: (pct) => ({ width: `${pct}%`, height: "100%", background: pct === 100 ? "#22c55e" : "#3b82f6", transition: "width 0.3s ease" }),
 
-  layout: (sidebarOpen) => ({
+  layout: (sidebarOpen, tutorOpen) => ({
     display: "grid",
-    gridTemplateColumns: sidebarOpen ? "265px 1fr" : "1fr",
+    gridTemplateColumns:
+      sidebarOpen && tutorOpen
+        ? "250px 1fr 370px"
+        : sidebarOpen
+          ? "265px 1fr"
+          : tutorOpen
+            ? "1fr 370px"
+            : "1fr",
     gap: "1.25rem",
     alignItems: "start",
   }),
@@ -115,6 +123,7 @@ export default function CoursePlayer() {
   const [activeQuizModule, setActiveQuizModule] = useState(null); // { moduleId, moduleTitle }
   const [quizModuleIds, setQuizModuleIds] = useState(new Set());
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [tutorOpen, setTutorOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState("");
@@ -228,8 +237,8 @@ export default function CoursePlayer() {
           </div>
         </div>
 
-        {/* Two-column layout */}
-        <div style={s.layout(sidebarOpen)}>
+        {/* Two/Three-column layout */}
+        <div style={s.layout(sidebarOpen, tutorOpen)}>
           {/* Sidebar */}
           {sidebarOpen && (
             <div style={s.sidebar}>
@@ -288,13 +297,25 @@ export default function CoursePlayer() {
 
           {/* Main Content */}
           <div style={s.main}>
-            <div style={{ marginBottom: "0.9rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ marginBottom: "0.9rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
               <button
                 type="button"
                 style={s.toggleSidebarBtn}
                 onClick={() => setSidebarOpen((v) => !v)}
               >
                 {sidebarOpen ? "◀ Hide Course Sidebar" : "☰ Show Course Sidebar"}
+              </button>
+              <button
+                type="button"
+                style={{
+                  ...s.toggleSidebarBtn,
+                  background: tutorOpen ? "#4f46e5" : "rgba(99,102,241,0.18)",
+                  border: "1px solid rgba(129,140,248,0.5)",
+                  color: "#fff",
+                }}
+                onClick={() => setTutorOpen((v) => !v)}
+              >
+                {tutorOpen ? "✕ Close AI Tutor" : "🤖 Ask AI Tutor"}
               </button>
             </div>
             {activeQuizModule ? (
@@ -393,6 +414,15 @@ export default function CoursePlayer() {
               </>
             )}
           </div>
+
+          {/* Right AI Tutor Drawer */}
+          {tutorOpen && (
+            <AiTutorPanel
+              courseId={courseId}
+              courseTitle={course?.title || "Course"}
+              onClose={() => setTutorOpen(false)}
+            />
+          )}
         </div>
       </div>
     </>

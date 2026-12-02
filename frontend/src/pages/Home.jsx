@@ -1,86 +1,72 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../services/api";
+
+const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
+const resolveUrl = (url) => (url && url.startsWith("/uploads") ? `${API_ORIGIN}${url}` : url);
 
 const features = [
   {
     icon: "🎓",
-    title: "Structured Courses",
-    desc: "Admin-curated courses with modules, lessons, and rich content including videos and PDFs.",
+    title: "Structured Curriculum",
+    desc: "Curated courses organized into step-by-step modules with study-guide PDFs, cheat sheets, and rich notes.",
   },
   {
     icon: "🤖",
-    title: "AI Tutor (RAG)",
-    desc: "Ask questions about any course and get intelligent answers powered by LangChain and Gemini.",
+    title: "Course-Scoped AI Tutor",
+    desc: "Ask any question while studying and get accurate, cited answers powered by Gemini AI and RAG retrieval.",
   },
   {
     icon: "📝",
-    title: "Smart Quizzes",
-    desc: "Auto-scored MCQ quizzes at the end of each module to reinforce learning and track mastery.",
+    title: "Module MCQ Quizzes",
+    desc: "Test your understanding after every module with auto-graded quizzes, score history, and answer explanations.",
   },
   {
     icon: "📈",
-    title: "Progress Tracking",
-    desc: "Visual progress indicators per course so students always know where they stand.",
+    title: "Real-Time Progress",
+    desc: "Mark lessons complete as you learn and monitor completion percentages across all enrolled courses.",
   },
   {
     icon: "🔒",
-    title: "Role-Based Access",
-    desc: "Secure JWT authentication with separate admin and student portals — zero overlap.",
+    title: "Secure Role Portals",
+    desc: "Dedicated Admin and Student workspaces secured with encrypted passwords and JWT session authentication.",
   },
   {
     icon: "☁️",
-    title: "Cloud Storage",
-    desc: "All videos, PDFs, and thumbnails stored on Cloudinary for fast, reliable delivery.",
+    title: "Cloud-Hosted Media",
+    desc: "Course thumbnails and study PDFs are delivered reliably via Cloudinary with instant in-browser reading.",
   },
 ];
 
-const phases = [
+const steps = [
   {
-    num: "1",
-    label: "Complete",
-    status: "done",
-    title: "Project Setup & Authentication",
-    desc: "Full auth system — register, login, JWT tokens, role-based route protection.",
+    num: "01",
+    title: "Choose Your Track",
+    desc: "Browse published courses across Web Development, AI & ML, Data Analytics, Design, and Video Editing.",
   },
   {
-    num: "2",
-    label: "Next",
-    status: "upcoming",
-    title: "Course Management",
-    desc: "Create/edit/delete courses, modules & lessons. Cloudinary uploads.",
+    num: "02",
+    title: "Learn & Ask AI Tutor",
+    desc: "Read in-browser PDF study guides and notes while chatting with an AI Tutor trained on that exact course.",
   },
   {
-    num: "3",
-    label: "Upcoming",
-    status: "upcoming",
-    title: "Student Learning Flow",
-    desc: "Browse courses, enroll, watch/read content, mark lessons complete.",
-  },
-  {
-    num: "4",
-    label: "Upcoming",
-    status: "upcoming",
-    title: "MCQ Quiz System",
-    desc: "Auto-scored quizzes with instant results and stored history.",
-  },
-  {
-    num: "5",
-    label: "Upcoming",
-    status: "upcoming",
-    title: "RAG-Based AI Tutor",
-    desc: "Vector embeddings, MongoDB Atlas Vector Search, and LLM-powered answers.",
-  },
-  {
-    num: "6",
-    label: "Upcoming",
-    status: "upcoming",
-    title: "Testing & Deployment",
-    desc: "Security hardening, full test suite, and production deployment.",
+    num: "03",
+    title: "Verify Mastery",
+    desc: "Complete module MCQ quizzes, review explanations for every answer, and track 100% completion.",
   },
 ];
 
 export default function Home() {
   const { user } = useAuth();
+  const [courses, setCourses] = useState([]);
+
+  useEffect(() => {
+    api
+      .get("/courses")
+      .then((res) => setCourses((res.data || []).slice(0, 6)))
+      .catch(() => setCourses([]));
+  }, []);
 
   return (
     <div className="home-page">
@@ -98,8 +84,8 @@ export default function Home() {
             {" "}Built In
           </h1>
           <p className="hero-desc">
-            A full-stack e-learning platform where admins create rich course content and
-            students learn, take quizzes, and get instant answers from an AI tutor — all in one place.
+            Master in-demand tech and creative skills with structured courses, interactive
+            quizzes, real-time progress tracking, and an AI Tutor trained on every course’s materials.
           </p>
           <div className="hero-cta">
             {user ? (
@@ -113,7 +99,7 @@ export default function Home() {
             ) : (
               <>
                 <Link to="/register" className="btn btn-primary btn-lg" id="hero-get-started-btn">
-                  Get Started Free
+                  Start Learning Free
                 </Link>
                 <Link to="/login" className="btn btn-outline btn-lg" id="hero-login-btn">
                   Sign In
@@ -124,31 +110,112 @@ export default function Home() {
 
           <div className="hero-stats">
             <div className="hero-stat">
-              <div className="hero-stat-value">6</div>
-              <div className="hero-stat-label">Dev Phases</div>
+              <div className="hero-stat-value">{courses.length > 0 ? `${courses.length}+` : "5+"}</div>
+              <div className="hero-stat-label">Career Courses</div>
             </div>
             <div className="hero-stat">
               <div className="hero-stat-value">RAG</div>
-              <div className="hero-stat-label">AI Tutor</div>
+              <div className="hero-stat-label">Gemini AI Tutor</div>
             </div>
             <div className="hero-stat">
-              <div className="hero-stat-value">JWT</div>
-              <div className="hero-stat-label">Secure Auth</div>
+              <div className="hero-stat-value">MCQ</div>
+              <div className="hero-stat-label">Instant Quizzes</div>
             </div>
             <div className="hero-stat">
-              <div className="hero-stat-value">∞</div>
-              <div className="hero-stat-label">Courses</div>
+              <div className="hero-stat-value">24/7</div>
+              <div className="hero-stat-label">Cloud Access</div>
             </div>
           </div>
         </div>
       </section>
 
+      {/* ── Featured Courses (Live from DB) ── */}
+      {courses.length > 0 && (
+        <section className="section" id="courses">
+          <div className="section-tag">✦ Course Catalog</div>
+          <h2 className="section-title">Explore Popular Learning Tracks</h2>
+          <p className="section-desc">
+            Enroll for free to unlock full module study guides, interactive quizzes, and the course AI Tutor.
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
+              gap: "1.3rem",
+              marginTop: "2rem",
+            }}
+          >
+            {courses.map((c) => {
+              const modCount = c.modules?.length || 0;
+              const lessonCount = (c.modules || []).reduce((sum, m) => sum + (m.lessons?.length || 0), 0);
+              return (
+                <div
+                  key={c._id}
+                  style={{
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    borderRadius: "14px",
+                    overflow: "hidden",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <div>
+                    {c.thumbnail ? (
+                      <img
+                        src={resolveUrl(c.thumbnail)}
+                        alt={c.title}
+                        style={{ width: "100%", height: "160px", objectFit: "cover", display: "block" }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "160px",
+                          background: "linear-gradient(135deg, #1e293b, #334155)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "2.5rem",
+                        }}
+                      >
+                        📚
+                      </div>
+                    )}
+                    <div style={{ padding: "1.1rem" }}>
+                      <h3 style={{ margin: "0 0 0.45rem", fontSize: "1.08rem", color: "#f8fafc" }}>{c.title}</h3>
+                      <p style={{ margin: "0 0 0.8rem", fontSize: "0.86rem", color: "#94a3b8", lineHeight: 1.5 }}>
+                        {c.description?.length > 110 ? c.description.slice(0, 110) + "…" : c.description}
+                      </p>
+                      <div style={{ fontSize: "0.78rem", color: "#cbd5e1", display: "flex", gap: "0.9rem" }}>
+                        <span>📦 {modCount} Modules</span>
+                        <span>📖 {lessonCount} Lessons</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ padding: "0 1.1rem 1.1rem" }}>
+                    <Link
+                      to={user ? (user.role === "admin" ? `/admin/courses/${c._id}` : "/student/courses") : "/register"}
+                      className="btn btn-outline"
+                      style={{ display: "block", textAlign: "center", padding: "9px 14px", fontSize: "0.86rem" }}
+                    >
+                      {user ? "Open Course →" : "Enroll Free →"}
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* ── Features ── */}
       <section className="section" id="features">
-        <div className="section-tag">✦ What's Inside</div>
+        <div className="section-tag">✦ Platform Capabilities</div>
         <h2 className="section-title">Everything you need to learn effectively</h2>
         <p className="section-desc">
-          From structured courses to an AI tutor that knows your course material — built for modern learners.
+          From structured PDF lessons and quizzes to an AI tutor that cites exact course modules — built for modern learners.
         </p>
         <div className="features-grid">
           {features.map((f) => (
@@ -161,36 +228,43 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Build Phases ── */}
-      <div className="phases-section" id="phases">
-        <div className="phases-inner">
-          <div className="section-tag">✦ Roadmap</div>
-          <h2 className="section-title">Built phase by phase</h2>
-          <p className="section-desc">
-            This platform is developed incrementally — each phase adds a complete, tested feature set.
-          </p>
-          <div className="phases-list">
-            {phases.map((p) => (
-              <div className="phase-item" key={p.num}>
-                <div className={`phase-dot ${p.status}`}>
-                  {p.status === "done" ? "✓" : p.num}
-                </div>
-                <div className="phase-body">
-                  <div className={`phase-label ${p.status}`}>{p.label}</div>
-                  <h3>Phase {p.num} — {p.title}</h3>
-                  <p>{p.desc}</p>
-                </div>
+      {/* ── How It Works ── */}
+      <section className="section" id="how-it-works">
+        <div className="section-tag">✦ Simple Workflow</div>
+        <h2 className="section-title">From signup to mastery in 3 steps</h2>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+            gap: "1.25rem",
+            marginTop: "2rem",
+          }}
+        >
+          {steps.map((st) => (
+            <div
+              key={st.num}
+              style={{
+                background: "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                borderRadius: "14px",
+                padding: "1.4rem",
+              }}
+            >
+              <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#60a5fa", marginBottom: "0.5rem" }}>
+                {st.num}
               </div>
-            ))}
-          </div>
+              <h3 style={{ margin: "0 0 0.4rem", fontSize: "1.08rem", color: "#f8fafc" }}>{st.title}</h3>
+              <p style={{ margin: 0, fontSize: "0.88rem", color: "#94a3b8", lineHeight: 1.55 }}>{st.desc}</p>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
 
       {/* ── CTA ── */}
       <section className="cta-section">
         <div className="cta-card">
           <h2>Ready to start learning?</h2>
-          <p>Create your free student account and get access to all available courses.</p>
+          <p>Create your free student account and unlock all courses, quizzes, and the AI Tutor.</p>
           <div className="cta-buttons">
             {user ? (
               <Link
@@ -217,7 +291,7 @@ export default function Home() {
       {/* ── Footer ── */}
       <footer className="footer">
         <div className="footer-brand">⚡ AI E-Learning Platform</div>
-        <div className="footer-copy">© 2026 · Built with React, Node.js & MongoDB</div>
+        <div className="footer-copy">© 2026 · Interactive Courses, Quizzes &amp; Gemini AI Tutor</div>
       </footer>
     </div>
   );
