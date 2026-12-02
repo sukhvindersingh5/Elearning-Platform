@@ -12,20 +12,30 @@ const resolveUrl = (url) => {
 };
 
 // Cloudinary raw URLs force attachment/download headers and lack .pdf, causing iframe to fail.
-// This resolves them through our backend stream proxy which forces inline application/pdf headers.
+// Local /uploads/*.pdf files are served directly with application/pdf; external URLs go through proxy.
 const resolvePdfUrl = (url) => {
   const resolved = resolveUrl(url);
   if (!resolved) return "";
+  if (resolved.startsWith(`${API_ORIGIN}/uploads`)) {
+    return resolved;
+  }
   if (resolved.includes("cloudinary.com") || resolved.startsWith("http")) {
     return `${API_ORIGIN}/api/courses/proxy/pdf?url=${encodeURIComponent(resolved)}`;
   }
   return resolved;
 };
 
+// Convert YouTube watch/short URLs into embed URLs if an admin pastes a YouTube link
+const getYouTubeEmbedUrl = (url) => {
+  if (!url) return null;
+  const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+};
+
 const typeIcon = { video: "📹", pdf: "📄", text: "📝" };
 
 const s = {
-  page: { maxWidth: "1240px", margin: "0 auto", padding: "1.5rem", color: "#f8fafc" },
+  page: { maxWidth: "1400px", margin: "0 auto", padding: "1.5rem", color: "#f8fafc" },
   topBar: {
     display: "flex", justifyContent: "space-between", alignItems: "center",
     flexWrap: "wrap", gap: "1rem", marginBottom: "1.5rem",
@@ -38,7 +48,12 @@ const s = {
   progressTrack: { width: "100%", height: "10px", background: "rgba(255,255,255,0.12)", borderRadius: "999px", overflow: "hidden" },
   progressFill: (pct) => ({ width: `${pct}%`, height: "100%", background: pct === 100 ? "#22c55e" : "#3b82f6", transition: "width 0.3s ease" }),
 
-  layout: { display: "grid", gridTemplateColumns: "320px 1fr", gap: "1.5rem", alignItems: "start" },
+  layout: (sidebarOpen) => ({
+    display: "grid",
+    gridTemplateColumns: sidebarOpen ? "265px 1fr" : "1fr",
+    gap: "1.25rem",
+    alignItems: "start",
+  }),
   sidebar: {
     background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)",
     borderRadius: "12px", overflow: "hidden",
@@ -58,7 +73,7 @@ const s = {
 
   main: {
     background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)",
-    borderRadius: "12px", padding: "1.5rem", minHeight: "420px",
+    borderRadius: "12px", padding: "1.5rem", minHeight: "420px", minWidth: 0,
   },
   lessonHeader: {
     display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -71,8 +86,13 @@ const s = {
     fontWeight: "600", fontSize: "0.88rem",
     background: done ? "#16a34a" : "#2563eb", color: "#fff",
   }),
+  toggleSidebarBtn: {
+    padding: "0.45rem 0.85rem", borderRadius: "8px",
+    border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)",
+    color: "#e2e8f0", cursor: "pointer", fontWeight: "600", fontSize: "0.82rem",
+  },
   video: { width: "100%", maxHeight: "480px", borderRadius: "8px", background: "#000" },
-  pdfFrame: { width: "100%", height: "540px", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "8px", background: "#fff" },
+  pdfFrame: { width: "100%", height: "78vh", minHeight: "620px", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "8px", background: "#fff" },
   textBox: {
     background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
     borderRadius: "8px", padding: "1.25rem", color: "#e2e8f0", lineHeight: 1.7,
@@ -93,6 +113,8 @@ export default function CoursePlayer() {
   const [progress, setProgress] = useState({ totalLessons: 0, completedCount: 0, progressPercent: 0 });
   const [activeLessonId, setActiveLessonId] = useState(null);
   const [activeQuizModule, setActiveQuizModule] = useState(null); // { moduleId, moduleTitle }
+  const [quizModuleIds, setQuizModuleIds] = useState(new Set());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState("");
@@ -102,8 +124,12 @@ export default function CoursePlayer() {
       setLoading(true);
       setError("");
       try {
-        const res = await api.get(`/enrollments/course/${courseId}`);
+        const [res, quizRes] = await Promise.all([
+          api.get(`/enrollments/course/${courseId}`),
+          api.get(`/quizzes/course/${courseId}`).catch(() => ({ data: [] })),
+        ]);
         setEnrollment(res.data);
+        setQuizModuleIds(new Set(quizRes.data || []));
         setCompletedIds((res.data.completedLessons || []).map((id) => id.toString()));
         setProgress({
           totalLessons: res.data.totalLessons || 0,
@@ -203,61 +229,74 @@ export default function CoursePlayer() {
         </div>
 
         {/* Two-column layout */}
-        <div style={s.layout}>
+        <div style={s.layout(sidebarOpen)}>
           {/* Sidebar */}
-          <div style={s.sidebar}>
-            {(course?.modules || []).length === 0 ? (
-              <div style={{ padding: "1rem", color: "#94a3b8", fontSize: "0.9rem" }}>No modules in this course yet.</div>
-            ) : (
-              course.modules.map((mod) => (
-                <div key={mod._id}>
-                  <div style={s.moduleHeader}>📦 {mod.title}</div>
-                  {(mod.lessons || []).length === 0 ? (
-                    <div style={{ padding: "0.6rem 1rem", color: "#64748b", fontSize: "0.82rem" }}>No lessons</div>
-                  ) : (
-                    mod.lessons.map((lesson) => {
-                      const done = completedIds.includes(lesson._id.toString());
-                      const active = !activeQuizModule && lesson._id === activeLessonId;
-                      return (
-                        <button
-                          key={lesson._id}
-                          style={s.lessonBtn(active)}
-                          onClick={() => {
-                            setActiveQuizModule(null);
-                            setActiveLessonId(lesson._id);
-                          }}
-                        >
-                          <span style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                            <span>{typeIcon[lesson.type] || "📌"}</span>
-                            <span>{lesson.title}</span>
-                          </span>
-                          <span style={{ flexShrink: 0, fontSize: "0.85rem" }}>
-                            {done ? "✅" : lesson.duration > 0 ? `${lesson.duration}m` : ""}
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                  {/* Module Quiz Button in Sidebar */}
-                  <button
-                    style={s.lessonBtn(activeQuizModule?.moduleId === mod._id)}
-                    onClick={() => {
-                      setActiveQuizModule({ moduleId: mod._id, moduleTitle: mod.title });
-                    }}
-                  >
-                    <span style={{ display: "flex", alignItems: "center", gap: "0.45rem", color: "#f59e0b" }}>
-                      <span>📝</span>
-                      <span>Module Quiz</span>
-                    </span>
-                    <span style={{ fontSize: "0.8rem", color: "#f59e0b" }}>Test</span>
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
+          {sidebarOpen && (
+            <div style={s.sidebar}>
+              {(course?.modules || []).length === 0 ? (
+                <div style={{ padding: "1rem", color: "#94a3b8", fontSize: "0.9rem" }}>No modules in this course yet.</div>
+              ) : (
+                course.modules.map((mod) => (
+                  <div key={mod._id}>
+                    <div style={s.moduleHeader}>📦 {mod.title}</div>
+                    {(mod.lessons || []).length === 0 ? (
+                      <div style={{ padding: "0.6rem 1rem", color: "#64748b", fontSize: "0.82rem" }}>No lessons</div>
+                    ) : (
+                      mod.lessons.map((lesson) => {
+                        const done = completedIds.includes(lesson._id.toString());
+                        const active = !activeQuizModule && lesson._id === activeLessonId;
+                        return (
+                          <button
+                            key={lesson._id}
+                            style={s.lessonBtn(active)}
+                            onClick={() => {
+                              setActiveQuizModule(null);
+                              setActiveLessonId(lesson._id);
+                            }}
+                          >
+                            <span style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                              <span>{typeIcon[lesson.type] || "📌"}</span>
+                              <span>{lesson.title}</span>
+                            </span>
+                            <span style={{ flexShrink: 0, fontSize: "0.85rem" }}>
+                              {done ? "✅" : lesson.duration > 0 ? `${lesson.duration}m` : ""}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                    {/* Only show Module Quiz button if a quiz actually exists for this module */}
+                    {quizModuleIds.has(mod._id.toString()) && (
+                      <button
+                        style={s.lessonBtn(activeQuizModule?.moduleId === mod._id)}
+                        onClick={() => {
+                          setActiveQuizModule({ moduleId: mod._id, moduleTitle: mod.title });
+                        }}
+                      >
+                        <span style={{ display: "flex", alignItems: "center", gap: "0.45rem", color: "#f59e0b" }}>
+                          <span>📝</span>
+                          <span>Module Quiz</span>
+                        </span>
+                        <span style={{ fontSize: "0.8rem", color: "#f59e0b" }}>Test</span>
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
 
           {/* Main Content */}
           <div style={s.main}>
+            <div style={{ marginBottom: "0.9rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <button
+                type="button"
+                style={s.toggleSidebarBtn}
+                onClick={() => setSidebarOpen((v) => !v)}
+              >
+                {sidebarOpen ? "◀ Hide Course Sidebar" : "☰ Show Course Sidebar"}
+              </button>
+            </div>
             {activeQuizModule ? (
               <StudentQuizView
                 moduleId={activeQuizModule.moduleId}
@@ -286,22 +325,34 @@ export default function CoursePlayer() {
                 </div>
 
                 {/* Lesson Body */}
-                {activeLesson.type === "video" && (
-                  <video
-                    key={activeLesson._id}
-                    controls
-                    style={s.video}
-                    src={resolveUrl(activeLesson.content)}
-                  >
-                    Your browser does not support video playback.
-                  </video>
-                )}
+                {activeLesson.type === "video" && (() => {
+                  const ytUrl = getYouTubeEmbedUrl(activeLesson.content);
+                  return ytUrl ? (
+                    <iframe
+                      key={activeLesson._id}
+                      src={ytUrl}
+                      title={activeLesson.title}
+                      style={{ width: "100%", height: "480px", border: "none", borderRadius: "8px", background: "#000" }}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      key={activeLesson._id}
+                      controls
+                      style={s.video}
+                      src={resolveUrl(activeLesson.content)}
+                    >
+                      Your browser does not support video playback.
+                    </video>
+                  );
+                })()}
 
                 {activeLesson.type === "pdf" && (
                   <div>
                     <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "flex-end", gap: "1rem" }}>
                       <a
-                        href={resolvePdfUrl(activeLesson.content)}
+                        href={`${resolvePdfUrl(activeLesson.content)}#navpanes=0&view=FitH`}
                         target="_blank"
                         rel="noreferrer"
                         style={{ color: "#60a5fa", fontSize: "0.88rem", textDecoration: "none" }}
@@ -311,7 +362,7 @@ export default function CoursePlayer() {
                     </div>
                     <iframe
                       key={activeLesson._id}
-                      src={resolvePdfUrl(activeLesson.content)}
+                      src={`${resolvePdfUrl(activeLesson.content)}#navpanes=0&view=FitH`}
                       title={activeLesson.title}
                       style={s.pdfFrame}
                     />

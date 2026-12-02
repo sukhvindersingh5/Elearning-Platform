@@ -7,6 +7,7 @@ const {
   updateQuiz,
   deleteQuiz,
   getQuizByModuleAdmin,
+  getCourseQuizModules,
   getQuizByModuleStudent,
   submitQuizAttempt,
 } = require('../controllers/quizController');
@@ -18,6 +19,7 @@ router.delete('/:id', protect, authorizeRoles('admin'), deleteQuiz);
 router.get('/admin/module/:moduleId', protect, authorizeRoles('admin'), getQuizByModuleAdmin);
 
 // Student quiz interaction
+router.get('/course/:courseId', protect, authorizeRoles('student'), getCourseQuizModules);
 router.get('/module/:moduleId', protect, authorizeRoles('student'), getQuizByModuleStudent);
 router.post('/:id/submit', protect, authorizeRoles('student'), submitQuizAttempt);
 

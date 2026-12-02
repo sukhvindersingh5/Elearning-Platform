@@ -154,6 +154,11 @@ export default function StudentQuizView({ moduleId, moduleTitle }) {
                       );
                     })}
                   </div>
+                  {item.explanation && (
+                    <div style={{ marginTop: "0.55rem", fontSize: "0.82rem", color: "#cbd5e1", background: "rgba(255,255,255,0.04)", padding: "0.45rem 0.65rem", borderRadius: "6px" }}>
+                      💡 {item.explanation}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { saveCredential } from "../utils/savedCredentials";
 
 export default function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
@@ -16,7 +18,15 @@ export default function Register() {
     setError("");
     setLoading(true);
     try {
-      await register(name, email, password);
+      const data = await register(name, email, password);
+      if (remember) {
+        saveCredential({
+          email,
+          password,
+          name: data?.name || name,
+          role: data?.role || "student",
+        });
+      }
       navigate("/student");
     } catch (err) {
       setError(err.response?.data?.message || "Registration failed. Please try again.");
@@ -38,6 +48,7 @@ export default function Register() {
             <label htmlFor="register-name">Full Name</label>
             <input
               id="register-name"
+              name="name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -50,6 +61,7 @@ export default function Register() {
             <label htmlFor="register-email">Email Address</label>
             <input
               id="register-email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -62,6 +74,7 @@ export default function Register() {
             <label htmlFor="register-password">Password</label>
             <input
               id="register-password"
+              name="password"
               type="password"
               placeholder="••••••••"
               value={password}
@@ -71,6 +84,27 @@ export default function Register() {
               autoComplete="new-password"
             />
           </div>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "0.84rem",
+              color: "#cbd5e1",
+              cursor: "pointer",
+              marginBottom: "10px",
+              userSelect: "none",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              style={{ width: "auto", accentColor: "#6366f1", cursor: "pointer" }}
+            />
+            Save credentials on this device for quick login
+          </label>
 
           {error && (
             <div className="form-error">

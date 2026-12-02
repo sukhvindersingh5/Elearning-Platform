@@ -81,6 +81,17 @@ const getQuizByModuleAdmin = async (req, res) => {
 
 // ─── STUDENT CONTROLLERS ──────────────────────────────────────────────────────
 
+// GET /api/quizzes/course/:courseId  (Student: list module IDs in a course that have quizzes)
+const getCourseQuizModules = async (req, res) => {
+  try {
+    const quizzes = await Quiz.find({ course: req.params.courseId }).select('module');
+    res.json(quizzes.map((q) => q.module.toString()));
+  } catch (err) {
+    console.error('Get course quiz modules error:', err);
+    res.status(500).json({ message: 'Server error fetching course quizzes', error: err.message });
+  }
+};
+
 // GET /api/quizzes/module/:moduleId  (Student: hides correctOptionIndex)
 const getQuizByModuleStudent = async (req, res) => {
   try {
@@ -184,6 +195,7 @@ module.exports = {
   updateQuiz,
   deleteQuiz,
   getQuizByModuleAdmin,
+  getCourseQuizModules,
   getQuizByModuleStudent,
   submitQuizAttempt,
 };

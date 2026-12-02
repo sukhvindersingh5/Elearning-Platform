@@ -25,6 +25,7 @@ export default function ModuleQuizEditor({ courseId, moduleId }) {
     { questionText: "", options: ["", "", "", ""], correctOptionIndex: 0, explanation: "" },
   ]);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState("");
 
   const loadQuiz = async () => {
@@ -122,13 +123,23 @@ export default function ModuleQuizEditor({ courseId, moduleId }) {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm("Delete this module quiz?")) return;
+    if (!quiz?._id) return;
+    if (!window.confirm("Delete this module quiz and all student attempts? This cannot be undone.")) return;
+    setDeleting(true);
+    setErr("");
     try {
       await api.delete(`/quizzes/${quiz._id}`);
       setQuiz(null);
+      setTitle("Module Quiz");
+      setPassingScore(70);
+      setQuestions([
+        { questionText: "", options: ["", "", "", ""], correctOptionIndex: 0, explanation: "" },
+      ]);
       setEditing(false);
     } catch (e) {
       alert(e.response?.data?.message || "Failed to delete quiz");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -165,8 +176,13 @@ export default function ModuleQuizEditor({ courseId, moduleId }) {
               {quiz ? "✏️ Edit Quiz" : "＋ Create Quiz"}
             </button>
             {quiz && (
-              <button style={s.btnDanger} onClick={handleDelete}>
-                🗑
+              <button
+                type="button"
+                style={s.btnDanger}
+                onClick={handleDelete}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting…" : "🗑 Delete Quiz"}
               </button>
             )}
           </div>
@@ -261,13 +277,25 @@ export default function ModuleQuizEditor({ courseId, moduleId }) {
 
           {err && <div style={{ color: "#ef4444", fontSize: "0.85rem", marginBottom: "0.6rem" }}>{err}</div>}
 
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button style={s.btnPrimary} type="submit" disabled={saving}>
-              {saving ? "Saving…" : "✓ Save Quiz"}
-            </button>
-            <button type="button" style={s.btnSecondary} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button style={s.btnPrimary} type="submit" disabled={saving || deleting}>
+                {saving ? "Saving…" : "✓ Save Quiz"}
+              </button>
+              <button type="button" style={s.btnSecondary} onClick={() => setEditing(false)} disabled={saving || deleting}>
+                Cancel
+              </button>
+            </div>
+            {quiz?._id && (
+              <button
+                type="button"
+                style={s.btnDanger}
+                onClick={handleDelete}
+                disabled={saving || deleting}
+              >
+                {deleting ? "Deleting…" : "🗑 Delete Quiz"}
+              </button>
+            )}
           </div>
         </form>
       )}

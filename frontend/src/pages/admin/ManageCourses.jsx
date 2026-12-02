@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import api from "../../services/api";
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
+const resolveUrl = (url) => (url && url.startsWith("/uploads") ? `${API_ORIGIN}${url}` : url);
+
 const styles = {
   container: { padding: "2rem", maxWidth: "1100px", margin: "0 auto" },
   header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" },
@@ -173,7 +176,7 @@ export default function ManageCourses() {
               <tr key={course._id}>
                 <td style={styles.td}>
                   {course.thumbnail ? (
-                    <img src={course.thumbnail} alt="thumb" style={styles.thumb} />
+                    <img src={resolveUrl(course.thumbnail)} alt="thumb" style={styles.thumb} />
                   ) : (
                     <div style={styles.thumbPlaceholder}>🖼️</div>
                   )}
