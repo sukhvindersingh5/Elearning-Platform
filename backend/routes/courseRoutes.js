@@ -14,6 +14,7 @@ const {
   updateModule,
   deleteModule,
   addLesson,
+  moveLesson,
   uploadLessonFile,
   updateLesson,
   deleteLesson,
@@ -111,6 +112,7 @@ router.delete('/:courseId/modules/:moduleId', protect, authorizeRoles('admin'), 
 // ─── Lesson routes ─────────────────────────────────────────────────────────────
 router.post('/:courseId/modules/:moduleId/lessons', protect, authorizeRoles('admin'), addLesson);
 router.post('/:courseId/modules/:moduleId/lessons/upload', protect, authorizeRoles('admin'), withUpload(upload.single('file')), uploadLessonFile);
+router.put('/:courseId/modules/:moduleId/lessons/:lessonId/move', protect, authorizeRoles('admin'), moveLesson);
 router.put('/:courseId/modules/:moduleId/lessons/:lessonId', protect, authorizeRoles('admin'), updateLesson);
 router.delete('/:courseId/modules/:moduleId/lessons/:lessonId', protect, authorizeRoles('admin'), deleteLesson);
 

@@ -169,7 +169,7 @@ const deleteModule = async (req, res) => {
 // POST /api/courses/:courseId/modules/:moduleId/lessons  (admin only)
 const addLesson = async (req, res) => {
   try {
-    const { title, type, content, duration, order } = req.body;
+    const { title, type, content, duration, order, insertIndex } = req.body;
     if (!title || !type || !content) {
       return res.status(400).json({ message: 'title, type, and content are required' });
     }
@@ -183,12 +183,61 @@ const addLesson = async (req, res) => {
     const mod = course.modules.id(req.params.moduleId);
     if (!mod) return res.status(404).json({ message: 'Module not found' });
 
-    mod.lessons.push({ title, type, content, duration: duration || 0, order: order || 0 });
+    const newLesson = { title, type, content, duration: duration || 0, order: order || 0 };
+    const idx = insertIndex !== undefined && insertIndex !== null ? Number(insertIndex) : -1;
+
+    if (Number.isInteger(idx) && idx >= 0 && idx <= mod.lessons.length) {
+      mod.lessons.splice(idx, 0, newLesson);
+    } else {
+      mod.lessons.push(newLesson);
+    }
+
+    // Keep numeric order synchronized with array position
+    mod.lessons.forEach((l, i) => {
+      l.order = i;
+    });
+
     await course.save();
     res.status(201).json(course);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error adding lesson', error: err.message });
+  }
+};
+
+// PUT /api/courses/:courseId/modules/:moduleId/lessons/:lessonId/move  (admin only)
+const moveLesson = async (req, res) => {
+  try {
+    const { direction } = req.body; // 'up' | 'down'
+    if (!['up', 'down'].includes(direction)) {
+      return res.status(400).json({ message: 'direction must be up or down' });
+    }
+
+    const course = await Course.findById(req.params.courseId);
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+
+    const mod = course.modules.id(req.params.moduleId);
+    if (!mod) return res.status(404).json({ message: 'Module not found' });
+
+    const idx = mod.lessons.findIndex((l) => l._id.toString() === req.params.lessonId);
+    if (idx === -1) return res.status(404).json({ message: 'Lesson not found' });
+
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= mod.lessons.length) {
+      return res.status(400).json({ message: 'Cannot move lesson further in that direction' });
+    }
+
+    const [moved] = mod.lessons.splice(idx, 1);
+    mod.lessons.splice(targetIdx, 0, moved);
+    mod.lessons.forEach((l, i) => {
+      l.order = i;
+    });
+
+    await course.save();
+    res.json(course);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error moving lesson', error: err.message });
   }
 };
 
@@ -262,6 +311,7 @@ module.exports = {
   updateModule,
   deleteModule,
   addLesson,
+  moveLesson,
   uploadLessonFile,
   updateLesson,
   deleteLesson,

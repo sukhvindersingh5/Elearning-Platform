@@ -55,7 +55,7 @@ const s = {
 const typeLabel = { video: "📹 Video", pdf: "📄 PDF", text: "📝 Text" };
 
 // ─── LessonForm ───────────────────────────────────────────────────────────────
-function LessonForm({ courseId, moduleId, onClose, onDone, initial }) {
+function LessonForm({ courseId, moduleId, onClose, onDone, initial, insertIndex = null, insertBanner = "" }) {
   const editing = !!initial;
   const [title, setTitle]       = useState(initial?.title    || "");
   const [type, setType]         = useState(initial?.type     || "video");
@@ -88,6 +88,9 @@ function LessonForm({ courseId, moduleId, onClose, onDone, initial }) {
     setErr("");
     try {
       const payload = { title, type, content, duration: type === "video" ? Number(duration) : 0 };
+      if (!editing && insertIndex !== null && insertIndex !== undefined) {
+        payload.insertIndex = insertIndex;
+      }
       let res;
       if (editing) {
         res = await api.put(`/courses/${courseId}/modules/${moduleId}/lessons/${initial._id}`, payload);
@@ -104,6 +107,11 @@ function LessonForm({ courseId, moduleId, onClose, onDone, initial }) {
 
   return (
     <div style={s.form}>
+      {insertBanner && (
+        <div style={{ fontSize: "0.82rem", fontWeight: "700", color: "#1d4ed8", background: "#dbeafe", padding: "0.4rem 0.7rem", borderRadius: "6px", marginBottom: "0.75rem" }}>
+          ↕ {insertBanner}
+        </div>
+      )}
       <form onSubmit={handleSubmit}>
         <div style={s.formRow}>
           <label style={s.label}>Lesson Title *</label>
@@ -171,7 +179,9 @@ function ModuleCard({ module, courseId, onModuleUpdated, onModuleDeleted }) {
   const [moduleTitle, setModuleTitle]   = useState(module.title);
   const [savingTitle, setSavingTitle]   = useState(false);
   const [showAddLesson, setShowAddLesson] = useState(false);
+  const [insertBeforeIdx, setInsertBeforeIdx] = useState(null);
   const [editingLesson, setEditingLesson] = useState(null);
+  const [movingId, setMovingId] = useState(null);
   const [lessons, setLessons]           = useState(module.lessons || []);
 
   const saveModuleTitle = async () => {
@@ -206,7 +216,20 @@ function ModuleCard({ module, courseId, onModuleUpdated, onModuleDeleted }) {
   const handleLessonSaved = (courseData) => {
     setLessons(extractLessons(courseData));
     setShowAddLesson(false);
+    setInsertBeforeIdx(null);
     setEditingLesson(null);
+  };
+
+  const moveLesson = async (lessonId, direction) => {
+    setMovingId(lessonId);
+    try {
+      const res = await api.put(`/courses/${courseId}/modules/${module._id}/lessons/${lessonId}/move`, { direction });
+      setLessons(extractLessons(res.data));
+    } catch (e) {
+      alert(e.response?.data?.message || "Failed to move lesson.");
+    } finally {
+      setMovingId(null);
+    }
   };
 
   const deleteLesson = async (lessonId) => {
@@ -251,19 +274,71 @@ function ModuleCard({ module, courseId, onModuleUpdated, onModuleDeleted }) {
       {lessons.length === 0 && (
         <div style={s.noLessons}>No lessons yet — add one below.</div>
       )}
-      {lessons.map((lesson) => (
+      {lessons.map((lesson, idx) => (
         <div key={lesson._id}>
+          {insertBeforeIdx === idx && (
+            <LessonForm
+              courseId={courseId}
+              moduleId={module._id}
+              insertIndex={idx}
+              insertBanner={`Inserting new lesson before #${idx + 1}: "${lesson.title}"`}
+              onClose={() => setInsertBeforeIdx(null)}
+              onDone={handleLessonSaved}
+            />
+          )}
           <div style={s.lessonRow}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "0.8rem", fontWeight: "700", color: "#6b7280", minWidth: "20px" }}>
+                {idx + 1}.
+              </span>
               <span style={s.typeBadge(lesson.type)}>{typeLabel[lesson.type] || lesson.type}</span>
               <span style={s.lessonTitle}>{lesson.title}</span>
               {lesson.type === "video" && lesson.duration > 0 && (
                 <span style={{ fontSize: "0.78rem", color: "#6b7280" }}>⏱ {lesson.duration}m</span>
               )}
             </div>
-            <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
-              <button style={s.btnSecondary} onClick={() => setEditingLesson(editingLesson === lesson._id ? null : lesson._id)}>✏️ Edit</button>
-              <button style={s.btnDanger} onClick={() => deleteLesson(lesson._id)}>🗑</button>
+            <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                style={{ ...s.btnPrimary, padding: "0.35rem 0.65rem", fontSize: "0.78rem", background: "#0ea5e9" }}
+                title={`Insert new lesson before "${lesson.title}"`}
+                onClick={() => {
+                  setEditingLesson(null);
+                  setShowAddLesson(false);
+                  setInsertBeforeIdx(insertBeforeIdx === idx ? null : idx);
+                }}
+              >
+                ＋ Before
+              </button>
+              <button
+                type="button"
+                style={{ ...s.btnSecondary, padding: "0.35rem 0.55rem", opacity: idx === 0 ? 0.45 : 1 }}
+                disabled={idx === 0 || movingId === lesson._id}
+                title="Move Up"
+                onClick={() => moveLesson(lesson._id, "up")}
+              >
+                ⬆
+              </button>
+              <button
+                type="button"
+                style={{ ...s.btnSecondary, padding: "0.35rem 0.55rem", opacity: idx === lessons.length - 1 ? 0.45 : 1 }}
+                disabled={idx === lessons.length - 1 || movingId === lesson._id}
+                title="Move Down"
+                onClick={() => moveLesson(lesson._id, "down")}
+              >
+                ⬇
+              </button>
+              <button
+                type="button"
+                style={s.btnSecondary}
+                onClick={() => {
+                  setInsertBeforeIdx(null);
+                  setEditingLesson(editingLesson === lesson._id ? null : lesson._id);
+                }}
+              >
+                ✏️ Edit
+              </button>
+              <button type="button" style={s.btnDanger} onClick={() => deleteLesson(lesson._id)}>🗑</button>
             </div>
           </div>
           {editingLesson === lesson._id && (
@@ -281,7 +356,17 @@ function ModuleCard({ module, courseId, onModuleUpdated, onModuleDeleted }) {
       {/* Add lesson */}
       <div style={{ padding: "0.6rem 1rem", background: "#ffffff" }}>
         {!showAddLesson && (
-          <button style={s.btnPrimary} onClick={() => setShowAddLesson(true)}>＋ Add Lesson</button>
+          <button
+            type="button"
+            style={s.btnPrimary}
+            onClick={() => {
+              setInsertBeforeIdx(null);
+              setEditingLesson(null);
+              setShowAddLesson(true);
+            }}
+          >
+            ＋ Add Lesson {lessons.length > 0 ? "(at End)" : ""}
+          </button>
         )}
       </div>
       {showAddLesson && (
